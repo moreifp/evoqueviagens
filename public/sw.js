@@ -40,7 +40,7 @@ async function limpar(r) {
 }
 
 function ignorar(url) {
-  return url.pathname.startsWith("/~oauth") || url.pathname.startsWith("/oauth/") || url.pathname.startsWith("/api/") || url.pathname.startsWith("/_serverFn") || url.pathname === "/sw.js" || url.pathname === "/sw-precache.js";
+  return url.pathname.startsWith("/~oauth") || url.pathname.startsWith("/oauth/") || url.pathname.startsWith("/api/") || url.pathname.startsWith("/_serverFn") || url.pathname === "/sw.js" || url.pathname === "/sw-precache.js" || url.pathname === "/version.json";
 }
 
 if (!HOST_SEM_APP) self.addEventListener("install", (event) => {

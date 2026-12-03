@@ -13,6 +13,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthGate } from "@/components/AuthGate";
 import { AbasApp, AvisoConexao, AvisoFalhas } from "@/components/Chrome";
 import { ConviteInstalar } from "@/components/ConviteInstalar";
+import { AvisoVersaoNova } from "@/components/AvisoVersaoNova";
 import { BaixarOffline } from "@/components/BaixarOffline";
 
 import { noHostLanding } from "@/lib/host";
@@ -266,6 +267,7 @@ function RootApp() {
       <AvisoConexao />
       <AvisoFalhas />
       {instalavel && <ConviteInstalar />}
+      <AvisoVersaoNova />
       <Toaster position="top-center" richColors closeButton />
     </QueryClientProvider>
   );
