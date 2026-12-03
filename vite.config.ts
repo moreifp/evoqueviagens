@@ -11,6 +11,9 @@ import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 
+/** Carimbo deste build: vai no app (__EVOQUE_BUILD__ / __APP_VERSION__) e em /version.json (aviso "Nova versão"). */
+const BUILD = new Date().toISOString();
+
 /** Arquivos de /public que entram no pré-cache (anexos grandes e o próprio SW ficam de fora). */
 function listarPublic(dir: string, base = ""): string[] {
   const out: string[] = [];
@@ -35,7 +38,7 @@ function preCacheOffline(): Plugin {
       const env = (this as unknown as { environment?: { name: string } }).environment;
       if (env && env.name !== "client") return;
       const arquivos = Object.keys(bundle)
-        .filter((f) => !f.endsWith(".map") && f !== "sw-precache.js")
+        .filter((f) => !f.endsWith(".map") && f !== "sw-precache.js" && f !== "version.json")
         .map((f) => `/${f}`);
       let publicos: string[] = [];
       try {
@@ -48,6 +51,7 @@ function preCacheOffline(): Plugin {
       const pesado = /(index\.es-|heic-to|libheif|polyfill|drawer-|vaul|pdf\.worker|pdf[.-]|exceljs|jspdf|html2canvas|purify|og-|marketing|Marketing|Landing|landing|coast-editorial|train-editorial|\.woff2$.*marketing)/;
       const lista = [...new Set([...arquivos, ...publicos, "/manifest.webmanifest"])].filter((f) => !pesado.test(f)).sort();
       const versao = createHash("sha256").update(lista.join("\n")).update(String(Date.now())).digest("hex").slice(0, 12);
+      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ v: BUILD }) });
       this.emitFile({
         type: "asset",
         fileName: "sw-precache.js",
@@ -78,7 +82,7 @@ export default defineConfig(({ command, mode }) => {
     ],
     // Carimbo de data/hora de cada build — mostrado no fim da tela "Eu" para
     // confirmar no aparelho se a versão publicada é a mais recente.
-    define: { ...envDefine, __EVOQUE_BUILD__: JSON.stringify(new Date().toISOString()) },
+    define: { ...envDefine, __EVOQUE_BUILD__: JSON.stringify(BUILD), __APP_VERSION__: JSON.stringify(BUILD) },
     resolve: {
       alias: {
         "@": join(process.cwd(), "src"),
