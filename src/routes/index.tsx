@@ -1,3 +1,4 @@
+import { sairDeVez } from "@/components/AuthGate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { EuDashboard } from "@/components/EuDashboard";
@@ -58,16 +59,32 @@ function Inicio() {
 }
 
 function MinhaConta() {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     ...minhaPessoaQuery(),
-    retry: navigator.onLine ? 2 : 0,
+    retry: navigator.onLine ? 4 : 0,
+    retryDelay: (n) => Math.min(1000 * 2 ** n, 5000),
   });
   if (isLoading) return <p className="p-6 text-lg text-muted-foreground">Preparando sua conta…</p>;
   if (error || !data)
     return (
-      <p className="p-6 text-lg text-danger">
-        {error?.message ?? "Sua ficha ainda não está pronta."}
-      </p>
+      <div className="flex flex-col items-start gap-4 p-6">
+        <p className="text-lg text-danger">{error?.message ?? "Sua ficha ainda não está pronta."}</p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+          className="rounded-2xl bg-primary px-6 py-4 text-lg font-semibold text-primary-foreground disabled:opacity-60"
+        >
+          {isFetching ? "Carregando…" : "Tentar de novo"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void sairDeVez()}
+          className="rounded-2xl border border-border px-6 py-4 text-lg font-semibold"
+        >
+          Entrar de novo
+        </button>
+      </div>
     );
   return <EuDashboard personId={data.id} />;
 }

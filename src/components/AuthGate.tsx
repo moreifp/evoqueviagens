@@ -26,10 +26,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       if (s && !garantido && navigator.onLine) {
         garantido = true;
         garantir()
-          .then(() => qc.invalidateQueries({ queryKey: ["pessoas"] }))
+          .then(() => {
+            void qc.invalidateQueries({ queryKey: ["pessoas"] });
+            void qc.invalidateQueries({ queryKey: ["minha-pessoa"] });
+          })
           .catch((e) => {
             garantido = false;
             console.error(e);
+            // Login vencido/recusado pelo servidor com internet: limpa e pede para entrar de novo.
+            if (navigator.onLine && /unauthorized|invalid token|jwt/i.test(String((e as Error)?.message ?? e))) {
+              void sairDeVez();
+            }
           });
       }
       if (vivo) {
@@ -258,4 +265,19 @@ function Entrar() {
       </div>
     </div>
   );
+}
+
+/** Apaga a sessão guardada no aparelho e volta para a tela de entrar. */
+export async function sairDeVez() {
+  try {
+    await supabase.auth.signOut({ scope: "local" });
+  } catch {
+    /* segue limpando */
+  }
+  try {
+    for (const k of Object.keys(localStorage)) if (/^sb-.+-auth-token$/.test(k)) localStorage.removeItem(k);
+  } catch {
+    /* sem storage */
+  }
+  window.location.replace("/");
 }
