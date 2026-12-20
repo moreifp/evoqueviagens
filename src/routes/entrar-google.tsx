@@ -38,6 +38,19 @@ function EntrarGoogle() {
         const { data } = await supabase.auth.getSession();
         const s = data.session;
         if (!par || !s?.refresh_token) throw new Error("sem sessão");
+        // O Google voltou dentro do próprio app (mesmo aparelho e mesmo armazenamento):
+        // o login já ficou salvo aqui, então é só abrir o app.
+        let meu: { par?: string } | null = null;
+        try {
+          meu = JSON.parse(localStorage.getItem("evoque-login-par") ?? "null");
+        } catch {
+          meu = null;
+        }
+        if (meu?.par === par) {
+          localStorage.removeItem("evoque-login-par");
+          window.location.replace("/");
+          return;
+        }
         // Esta janela não fica logada: quem usa a sessão é o app.
         supabase.auth.stopAutoRefresh();
         await depositar({ data: { par, refreshToken: s.refresh_token } });
@@ -59,14 +72,14 @@ function EntrarGoogle() {
         <>
           <CheckCircle2 size={96} className="text-green-600" />
           <p className="text-2xl font-bold">Pronto!</p>
-          <p className="text-xl">Feche esta janela (botão OK ou Fechar, no alto) e volte para o app.</p>
+          <p className="text-xl">Volte para o app Viagens Organizadas: ele entra sozinho.</p>
         </>
       )}
       {estado === "erro" && (
         <>
           <XCircle size={96} className="text-destructive" />
           <p className="text-2xl font-bold">Não deu certo</p>
-          <p className="text-xl">Feche esta janela e toque em Entrar com Google de novo.</p>
+          <p className="text-xl">Volte para o app e toque em Entrar com Google de novo.</p>
         </>
       )}
     </div>
