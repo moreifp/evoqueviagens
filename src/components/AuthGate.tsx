@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { garantirMinhaFicha } from "@/lib/compartilhar.functions";
+import { buscarLogin } from "@/lib/loginPar.functions";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -107,6 +108,18 @@ function sessaoGuardada(): Session | null {
   return null;
 }
 
+const CHAVE_PAR = "evoque-login-par";
+
+/** Aberto pelo ícone da tela de início do iPhone (app instalado). */
+function appInstalado(): boolean {
+  if (typeof window === "undefined") return false;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    (navigator as unknown as { standalone?: boolean }).standalone === true;
+  return ios && !!standalone;
+}
+
 function traduzErro(msg: string): { texto: string; espera?: number } {
   const m = msg.toLowerCase();
   const seg = /after (\d+) seconds?/.exec(m);
@@ -136,9 +149,72 @@ function Entrar() {
   const [espera, setEspera] = useState(0);
   const convite = typeof window !== "undefined" && window.location.pathname.startsWith("/convite/");
 
+  const buscar = useServerFn(buscarLogin);
+
+  // App instalado no iPhone: o Google abre numa janela do Safari, que não divide o login
+  // com o app. A janela deixa a sessão no servidor com um código secreto (par) e o app busca.
+  async function esperarPar(par: string, desde: number) {
+    while (Date.now() - desde < 5 * 60 * 1000) {
+      if (localStorage.getItem(CHAVE_PAR) !== JSON.stringify({ par, desde })) return;
+      try {
+        const { refreshToken } = await buscar({ data: { par } });
+        if (refreshToken) {
+          localStorage.removeItem(CHAVE_PAR);
+          const { error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+          if (error) throw error;
+          return;
+        }
+      } catch {
+        localStorage.removeItem(CHAVE_PAR);
+        setCarregando(false);
+        toast.error("Não deu certo agora. Tente de novo em instantes.");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    localStorage.removeItem(CHAVE_PAR);
+    setCarregando(false);
+  }
+
+  useEffect(() => {
+    // O app foi reaberto no meio do login: continua esperando.
+    try {
+      const v = JSON.parse(localStorage.getItem(CHAVE_PAR) ?? "null") as { par: string; desde: number } | null;
+      if (v?.par && Date.now() - v.desde < 5 * 60 * 1000) {
+        setCarregando(true);
+        void esperarPar(v.par, v.desde);
+      } else localStorage.removeItem(CHAVE_PAR);
+    } catch {
+      /* sem storage */
+    }
+  }, []);
+
   async function entrarSocial(provedor: "google") {
     if (carregando) return;
     setCarregando(true);
+    if (appInstalado()) {
+      try {
+        const bytes = crypto.getRandomValues(new Uint8Array(32));
+        const par = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        const desde = Date.now();
+        localStorage.setItem(CHAVE_PAR, JSON.stringify({ par, desde }));
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: provedor,
+          options: {
+            redirectTo: `${window.location.origin}/entrar-google?par=${par}`,
+            skipBrowserRedirect: true,
+          },
+        });
+        if (error || !data.url) throw error ?? new Error("sem url");
+        void esperarPar(par, desde);
+        window.location.href = data.url;
+      } catch {
+        localStorage.removeItem(CHAVE_PAR);
+        setCarregando(false);
+        toast.error("Não deu certo agora. Tente de novo em instantes.");
+      }
+      return;
+    }
     try {
       // O Supabase leva para o Google e volta para esta mesma tela já logado.
       const { error } = await supabase.auth.signInWithOAuth({
@@ -214,7 +290,7 @@ function Entrar() {
           className="tap mb-6 flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-input bg-card text-xl font-bold text-foreground shadow-soft disabled:opacity-60"
         >
           <Chrome size={28} strokeWidth={2.2} />
-          Entrar com Google
+          {carregando ? "Entrando com Google…" : "Entrar com Google"}
         </button>
 
         <form onSubmit={enviar} className="space-y-4">
