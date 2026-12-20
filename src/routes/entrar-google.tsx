@@ -46,7 +46,10 @@ function EntrarGoogle() {
         } catch {
           meu = null;
         }
-        if (meu?.par === par) {
+        const noApp =
+          window.matchMedia?.("(display-mode: standalone)").matches ||
+          (navigator as unknown as { standalone?: boolean }).standalone === true;
+        if (meu?.par === par || noApp) {
           localStorage.removeItem("evoque-login-par");
           window.location.replace("/");
           return;
@@ -73,6 +76,9 @@ function EntrarGoogle() {
           <CheckCircle2 size={96} className="text-green-600" />
           <p className="text-2xl font-bold">Pronto!</p>
           <p className="text-xl">Volte para o app Viagens Organizadas: ele entra sozinho.</p>
+          <a href="/" className="tap gradient-hero shadow-medium mt-2 flex w-full max-w-sm items-center justify-center rounded-2xl text-xl font-bold">
+            Abrir o app
+          </a>
         </>
       )}
       {estado === "erro" && (

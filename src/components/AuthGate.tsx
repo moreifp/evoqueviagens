@@ -160,18 +160,20 @@ function Entrar() {
   async function esperarPar(par: string, desde: number) {
     while (Date.now() - desde < 5 * 60 * 1000) {
       if (localStorage.getItem(CHAVE_PAR) !== JSON.stringify({ par, desde })) return;
+      let refreshToken: string | null = null;
       try {
-        const { refreshToken } = await buscar({ data: { par } });
-        if (refreshToken) {
-          localStorage.removeItem(CHAVE_PAR);
-          const { error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
-          if (error) throw error;
-          return;
-        }
+        refreshToken = (await buscar({ data: { par } })).refreshToken;
       } catch {
+        // Conexão cortada ao abrir o Google ou app no fundo: tenta de novo daqui a pouco.
+        refreshToken = null;
+      }
+      if (refreshToken) {
         localStorage.removeItem(CHAVE_PAR);
-        setCarregando(false);
-        toast.error("Não deu certo agora. Tente de novo em instantes.");
+        const { error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+        if (error) {
+          setCarregando(false);
+          toast.error("Não deu certo agora. Tente de novo em instantes.");
+        }
         return;
       }
       await new Promise((r) => setTimeout(r, 1500));
