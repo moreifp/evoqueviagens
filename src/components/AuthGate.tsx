@@ -145,6 +145,10 @@ function Entrar() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [modo, setModo] = useState<"entrar" | "criar">("entrar");
+  // No app instalado no iPhone, só o botão do Google aparece: o iPhone preenchia
+  // sozinho uma senha antiga nos campos e dava "e-mail ou senha incorretos".
+  const [soGoogle, setSoGoogle] = useState(false);
+  useEffect(() => setSoGoogle(appInstalado()), []);
   const [carregando, setCarregando] = useState(false);
   const [espera, setEspera] = useState(0);
   const convite = typeof window !== "undefined" && window.location.pathname.startsWith("/convite/");
@@ -293,6 +297,16 @@ function Entrar() {
           {carregando ? "Entrando com Google…" : "Entrar com Google"}
         </button>
 
+        {soGoogle ? (
+          <button
+            type="button"
+            onClick={() => setSoGoogle(false)}
+            className="tap mt-2 w-full rounded-xl text-base font-semibold text-muted-foreground underline"
+          >
+            Entrar com e-mail e senha
+          </button>
+        ) : (
+        <>
         <form onSubmit={enviar} className="space-y-4">
           <label className="block">
             <span className="text-base font-semibold">E-mail</span>
@@ -338,6 +352,8 @@ function Entrar() {
         >
           {modo === "entrar" ? "Não tenho conta · criar agora" : "Já tenho conta · entrar"}
         </button>
+        </>
+        )}
       </div>
     </div>
   );
