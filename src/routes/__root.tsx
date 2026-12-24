@@ -278,7 +278,7 @@ function Conteudo() {
   useEffect(() => {
     if (!naAbaEu) void import("@/lib/vault").then((m) => m.lockVault());
   }, [naAbaEu]);
-  if (path.startsWith("/c/") || path.startsWith("/d/")) return <Outlet />;
+  if (path.startsWith("/c/") || path.startsWith("/d/") || path === "/entrar-google") return <Outlet />;
   const mostraAbas =
     !path.startsWith("/oauth/") &&
     !path.startsWith("/trip/") &&

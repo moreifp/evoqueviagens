@@ -16,6 +16,7 @@ import { Route as ConectarAssistenteRouteImport } from './routes/conectar-assist
 import { Route as ContatoRouteImport } from './routes/contato'
 import { Route as DespesasRouteImport } from './routes/despesas'
 import { Route as EnRouteImport } from './routes/en'
+import { Route as EntrarGoogleRouteImport } from './routes/entrar-google'
 import { Route as FotosRouteImport } from './routes/fotos'
 import { Route as LandingPreviewRouteImport } from './routes/landing-preview'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
@@ -108,6 +109,11 @@ const DespesasRoute = DespesasRouteImport.update({
 const EnRoute = EnRouteImport.update({
   id: '/en',
   path: '/en',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrarGoogleRoute = EntrarGoogleRouteImport.update({
+  id: '/entrar-google',
+  path: '/entrar-google',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FotosRoute = FotosRouteImport.update({
@@ -420,6 +426,7 @@ export interface FileRoutesByFullPath {
   '/contato': typeof ContatoRoute
   '/despesas': typeof DespesasRoute
   '/en': typeof EnRouteWithChildren
+  '/entrar-google': typeof EntrarGoogleRoute
   '/fotos': typeof FotosRoute
   '/landing-preview': typeof LandingPreviewRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -486,6 +493,7 @@ export interface FileRoutesByTo {
   '/conectar-assistente': typeof ConectarAssistenteRoute
   '/contato': typeof ContatoRoute
   '/despesas': typeof DespesasRoute
+  '/entrar-google': typeof EntrarGoogleRoute
   '/fotos': typeof FotosRoute
   '/landing-preview': typeof LandingPreviewRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -553,6 +561,7 @@ export interface FileRoutesById {
   '/contato': typeof ContatoRoute
   '/despesas': typeof DespesasRoute
   '/en': typeof EnRouteWithChildren
+  '/entrar-google': typeof EntrarGoogleRoute
   '/fotos': typeof FotosRoute
   '/landing-preview': typeof LandingPreviewRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -622,6 +631,7 @@ export interface FileRouteTypes {
     | '/contato'
     | '/despesas'
     | '/en'
+    | '/entrar-google'
     | '/fotos'
     | '/landing-preview'
     | '/manifest.webmanifest'
@@ -688,6 +698,7 @@ export interface FileRouteTypes {
     | '/conectar-assistente'
     | '/contato'
     | '/despesas'
+    | '/entrar-google'
     | '/fotos'
     | '/landing-preview'
     | '/manifest.webmanifest'
@@ -754,6 +765,7 @@ export interface FileRouteTypes {
     | '/contato'
     | '/despesas'
     | '/en'
+    | '/entrar-google'
     | '/fotos'
     | '/landing-preview'
     | '/manifest.webmanifest'
@@ -822,6 +834,7 @@ export interface RootRouteChildren {
   ContatoRoute: typeof ContatoRoute
   DespesasRoute: typeof DespesasRoute
   EnRoute: typeof EnRouteWithChildren
+  EntrarGoogleRoute: typeof EntrarGoogleRoute
   FotosRoute: typeof FotosRoute
   LandingPreviewRoute: typeof LandingPreviewRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
@@ -904,6 +917,13 @@ declare module '@tanstack/react-router' {
       path: '/en'
       fullPath: '/en'
       preLoaderRoute: typeof EnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrar-google': {
+      id: '/entrar-google'
+      path: '/entrar-google'
+      fullPath: '/entrar-google'
+      preLoaderRoute: typeof EntrarGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/fotos': {
@@ -1394,6 +1414,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContatoRoute: ContatoRoute,
   DespesasRoute: DespesasRoute,
   EnRoute: EnRouteWithChildren,
+  EntrarGoogleRoute: EntrarGoogleRoute,
   FotosRoute: FotosRoute,
   LandingPreviewRoute: LandingPreviewRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,

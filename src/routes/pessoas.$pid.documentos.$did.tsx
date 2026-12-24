@@ -30,13 +30,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { mutar } from "@/lib/outbox";
 import { useServerFn } from "@tanstack/react-start";
 import { ScanLine, Loader2 } from "lucide-react";
-import { lerPassaporteAdmin } from "@/lib/cadastro.functions";
+import { lerDocumentoAdmin, lerPassaporteAdmin } from "@/lib/cadastro.functions";
 import { blobParaDataUrl, LADO_DOC_IA, melhorarDocumentoParaOcr } from "@/lib/imagem";
 import { pdfParaImagem } from "@/lib/pdf";
 import { nomePais3 } from "@/lib/paises3";
 import { salvarDadosPessoaPassaporte } from "@/lib/passaportePessoa";
 
-type Proposta = { chave: string; rotulo: string; valor: string; mostrar: string };
+type Proposta = { chave: string; rotulo: string; valor: string; mostrar: string; atual?: string };
 
 export const Route = createFileRoute("/pessoas/$pid/documentos/$did")({
   head: () => ({
@@ -59,6 +59,9 @@ function Documento() {
   const [full, setFull] = useState<string | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const readPassport = useServerFn(lerPassaporteAdmin);
+  const readDoc = useServerFn(lerDocumentoAdmin);
+  // Arquivo novo anexado (ex.: seguro renovado): lido para propor troca de vencimento, número etc.
+  const [novoAnexo, setNovoAnexo] = useState<string | null>(null);
   const [relendo, setRelendo] = useState(false);
   const [propostas, setPropostas] = useState<Proposta[] | null>(null);
   const [aplicando, setAplicando] = useState(false);
@@ -103,7 +106,9 @@ function Documento() {
           content_type: prep.contentType,
           size_bytes: prep.blob.size,
           is_primary: (data?.anexos.length ?? 0) === 0,
-        });
+        })
+        .select("id")
+        .single();
       if (ins.error) {
         await supabase.storage.from("documentos").remove([path]);
         throw ins.error;
@@ -111,8 +116,50 @@ function Documento() {
       await qc.invalidateQueries({ queryKey: ["documento", pid, did] });
       await qc.invalidateQueries({ queryKey: ["eu", pid] });
       toast.success("Anexo adicionado");
+      if (prep.contentType.startsWith("image/") || prep.contentType === "application/pdf")
+        void lerArquivoNovo(prep.blob, prep.contentType === "application/pdf", ins.data.id);
     } catch {
       toast.error("Não foi possível anexar o arquivo.");
+    }
+  }
+  async function lerArquivoNovo(blob: Blob, pdf: boolean, anexoId: string) {
+    if (!data || doc.tipo === "outro") return;
+    setRelendo(true);
+    setPropostas(null);
+    try {
+      const fonte = pdf ? await pdfParaImagem(blob) : blob;
+      const imagem = await blobParaDataUrl(await melhorarDocumentoParaOcr(fonte, LADO_DOC_IA));
+      let lido: { numero?: string | null; validade?: string | null; emissao?: string | null; detalhe?: string | null } = {};
+      if (doc.tipo === "passaporte") {
+        const r = await readPassport({ data: { imagem } });
+        if (r.ok) lido = { numero: r.mrz.numero, validade: r.mrz.validade, emissao: r.emissao };
+      } else {
+        const r = await readDoc({ data: { imagem, tipo: doc.tipo } });
+        if (r.ok) lido = { numero: r.campos.numero, validade: r.campos.validade, emissao: r.campos.emissao, detalhe: r.campos.detalhe };
+      }
+      const out: Proposta[] = [];
+      const troca = (chave: string, rotulo: string, atual: string | null | undefined, valor: string | null | undefined, data_ = false) => {
+        if (!valor || valor === atual) return;
+        out.push({
+          chave,
+          rotulo,
+          valor,
+          mostrar: data_ ? (dataBR(valor) ?? valor) : valor,
+          atual: atual ? (data_ ? (dataBR(atual) ?? atual) : atual) : undefined,
+        });
+      };
+      troca("validade", "Vencimento", doc.validade, lido.validade, true);
+      troca("numero", doc.tipo === "seguro" ? "Apólice" : "Número", doc.numero, lido.numero);
+      troca("emissao", "Emissão", doc.emissao, lido.emissao, true);
+      if (doc.tipo !== "passaporte" && doc.tipo !== "cnh") troca("detalhe", "Detalhe", doc.detalhe, lido.detalhe);
+      if (out.length) {
+        setNovoAnexo(anexoId);
+        setPropostas(out);
+      }
+    } catch {
+      // Sem leitura: o anexo já está salvo; dá para editar à mão.
+    } finally {
+      setRelendo(false);
     }
   }
   async function remove() {
@@ -217,6 +264,7 @@ function Documento() {
         sexo?: string;
         validade?: string;
         emissao?: string;
+        detalhe?: string;
       } = {};
       for (const k of [
         "nome_no_documento",
@@ -225,21 +273,29 @@ function Documento() {
         "sexo",
         "validade",
         "emissao",
+        "detalhe",
       ] as const)
         if (v[k]) docUp[k] = v[k]!;
       if (Object.keys(docUp).length) {
         const u = await supabase.from("traveler_document").update(docUp).eq("id", did);
         if (u.error) throw u.error;
       }
-      await salvarDadosPessoaPassaporte(data!.pessoa, {
-        nascimento: v.nascimento,
-        nacionalidade: v.nacionalidade,
-        nome: v.nome_no_documento ?? doc.nome_no_documento,
-      });
+      if (novoAnexo) {
+        // O arquivo novo passa a ser o principal (o que aparece no topo).
+        await supabase.from("document_attachment").update({ is_primary: false }).eq("document_id", did).neq("id", novoAnexo);
+        await supabase.from("document_attachment").update({ is_primary: true }).eq("id", novoAnexo);
+        setNovoAnexo(null);
+      }
+      if (v.nascimento || v.nacionalidade)
+        await salvarDadosPessoaPassaporte(data!.pessoa, {
+          nascimento: v.nascimento,
+          nacionalidade: v.nacionalidade,
+          nome: v.nome_no_documento ?? doc.nome_no_documento,
+        });
       await qc.invalidateQueries({ queryKey: ["documento", pid, did] });
       await qc.invalidateQueries({ queryKey: ["eu", pid] });
       setPropostas(null);
-      toast.success("Campos preenchidos");
+      toast.success(novoAnexo ? "Atualizado com o arquivo novo" : "Campos preenchidos");
     } catch {
       toast.error("Não foi possível salvar agora.");
     } finally {
@@ -369,22 +425,34 @@ function Documento() {
               )}
             </button>
           )}
+        {relendo && doc.tipo !== "passaporte" && (
+          <p className="flex items-center gap-2 rounded-lg border-2 border-border p-4 text-lg font-bold">
+            <Loader2 size={26} className="animate-spin" /> Lendo o arquivo novo…
+          </p>
+        )}
         {propostas && (
           <section className="rounded-lg border-2 border-accent bg-card p-4">
-            <h2 className="text-2xl">Preencher campos vazios?</h2>
+            <h2 className="text-2xl">{novoAnexo ? "Atualizar com o arquivo novo?" : "Preencher campos vazios?"}</h2>
             <div className="mt-2">
               {propostas.map((x) => (
                 <div key={x.chave} className="border-b border-border py-2">
                   <span className="block text-base font-bold text-muted-foreground">
                     {x.rotulo}
                   </span>
-                  <span className="text-lg">{x.mostrar}</span>
+                  <span className="text-lg">
+                    {x.atual && <span className="text-muted-foreground line-through">{x.atual}</span>}
+                    {x.atual && " → "}
+                    <span className="font-bold">{x.mostrar}</span>
+                  </span>
                 </div>
               ))}
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button
-                onClick={() => setPropostas(null)}
+                onClick={() => {
+                  setPropostas(null);
+                  setNovoAnexo(null);
+                }}
                 className="tap rounded-lg border-2 border-border text-lg font-bold"
               >
                 Cancelar
@@ -394,7 +462,7 @@ function Documento() {
                 disabled={aplicando}
                 className="gradient-hero tap rounded-lg text-lg font-bold"
               >
-                Preencher
+                {novoAnexo ? "Atualizar" : "Preencher"}
               </button>
             </div>
           </section>
