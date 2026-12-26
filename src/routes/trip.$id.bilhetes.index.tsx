@@ -3,7 +3,7 @@ import { CartaoResumo } from "@/components/CartaoResumo";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarPessoa } from "@/components/Pessoa";
-import { chaveVoo, textoTerminal, type StatusVoo as StatusVooT } from "@/lib/voo";
+import { chaveVoo, type StatusVoo as StatusVooT } from "@/lib/voo";
 import { Plane, TrainFront, Bus, Car, Plus, Users, ArrowRight, ChevronRight } from "lucide-react";
 import { Topo } from "@/components/Chrome";
 import { Logo } from "@/components/Logo";
@@ -319,7 +319,6 @@ function CartaoEmbarque({
         </strong>
         <span className="block truncate text-sm opacity-80">
           {horaNoFuso(b.partida_utc, b.partida_tz)} ·{" "}
-          {b.tipo === "voo" && textoTerminal(s, b) ? `${textoTerminal(s, b)} · ` : ""}
           {[b.companhia, b.numero].filter(Boolean).join(" ")} ·{" "}
           {pax.map((p) => nome(p.person_id)).join(", ")}
         </span>

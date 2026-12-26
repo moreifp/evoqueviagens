@@ -1924,7 +1924,6 @@ export type Database = {
           origem_iata: string | null
           partida_tz: string
           partida_utc: string
-          terminal_partida: string | null
           tipo: string
           traveler_person_id: string | null
           trip_id: string
@@ -1956,7 +1955,6 @@ export type Database = {
           origem_iata?: string | null
           partida_tz: string
           partida_utc: string
-          terminal_partida?: string | null
           tipo: string
           traveler_person_id?: string | null
           trip_id: string
@@ -1988,7 +1986,6 @@ export type Database = {
           origem_iata?: string | null
           partida_tz?: string
           partida_utc?: string
-          terminal_partida?: string | null
           tipo?: string
           traveler_person_id?: string | null
           trip_id?: string

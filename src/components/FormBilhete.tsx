@@ -81,7 +81,6 @@ export function FormBilhete({
     grupo_reserva: inicial?.grupo_reserva ?? copiarDe?.grupo_reserva ?? "",
     origem_iata: inicial?.origem_iata ?? "",
     destino_iata: inicial?.destino_iata ?? "",
-    terminal_partida: inicial?.terminal_partida ?? "",
     origem_cidade: inicial?.origem_cidade ?? "",
     destino_cidade: inicial?.destino_cidade ?? "",
     partida_tz: inicial?.partida_tz ?? fusoLocal(),
@@ -164,7 +163,6 @@ export function FormBilhete({
         grupo_reserva: v.grupo_reserva ?? "",
         origem_iata: v.origem_iata ?? "",
         destino_iata: v.destino_iata ?? "",
-        terminal_partida: v.terminal_partida ?? "",
         origem_cidade: v.origem_cidade ?? "",
         destino_cidade: v.destino_cidade ?? "",
         partida_tz: v.partida_tz,
@@ -200,7 +198,6 @@ export function FormBilhete({
       localizador: x.localizador ?? "",
       origem_iata: origem,
       destino_iata: destino,
-      terminal_partida: x.terminal_partida ?? "",
       origem_cidade: x.origem_cidade ?? "",
       destino_cidade: x.destino_cidade ?? "",
       partida: dataLocal(x.inicio),
@@ -296,10 +293,6 @@ export function FormBilhete({
       campos.localizador = t.localizador;
       mud.push(`Localizador: ${t.localizador}`);
     }
-    if (!f.terminal_partida && t.terminal_partida) {
-      campos.terminal_partida = t.terminal_partida;
-      mud.push(`Terminal: ${t.terminal_partida}`);
-    }
     if (!f.companhia && t.companhia) {
       campos.companhia = t.companhia;
       mud.push(`Companhia: ${t.companhia}`);
@@ -382,7 +375,6 @@ export function FormBilhete({
       grupo_reserva: f.grupo_reserva.trim() || null,
       origem_iata: f.origem_iata ? f.origem_iata.toUpperCase().slice(0, 3) : null,
       destino_iata: f.destino_iata ? f.destino_iata.toUpperCase().slice(0, 3) : null,
-      terminal_partida: f.terminal_partida.trim() || null,
       origem_cidade: f.origem_cidade.trim() || null,
       destino_cidade: f.destino_cidade.trim() || null,
       partida_utc: localParaUtc(f.partida, f.partida_tz),
@@ -443,7 +435,6 @@ export function FormBilhete({
       "numero",
       "origem_iata",
       "destino_iata",
-      "terminal_partida",
       "origem_cidade",
       "destino_cidade",
       "partida_utc",
@@ -651,18 +642,6 @@ export function FormBilhete({
             <input value={f.destino_cidade} onChange={set("destino_cidade")} className={inputCls} />
           </Campo>
         </div>
-      )}
-
-      {f.tipo === "voo" && (
-        <Campo rotulo="Terminal de embarque">
-          <input
-            value={f.terminal_partida}
-            onChange={set("terminal_partida")}
-            placeholder="Ex.: 3"
-            maxLength={10}
-            className={inputCls}
-          />
-        </Campo>
       )}
 
       <div>

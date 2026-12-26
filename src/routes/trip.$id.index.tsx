@@ -25,7 +25,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { VisaoParticipante } from "@/components/VisaoParticipante";
 import { useQuery } from "@tanstack/react-query";
-import { cancelado, formatarAtraso, textoTerminal } from "@/lib/voo";
+import { cancelado, formatarAtraso } from "@/lib/voo";
 import {
   settlementsQuery,
   tripQuery,
@@ -34,7 +34,6 @@ import {
   flightStatusQuery,
   membersQuery,
   roteiroQuery,
-  ticketsQuery,
   type ItemRoteiro,
 } from "@/lib/data";
 import { useAuditoria } from "@/lib/auditoria";
@@ -136,8 +135,6 @@ function VisaoOrganizador({ id }: { id: string }) {
   const { data: membros } = useSuspenseQuery(membersQuery(id));
 
   const { data: status } = useQuery(flightStatusQuery(id));
-  // Só para o terminal de embarque no cartão azul (o roteiro não traz esse campo).
-  const { data: bilhetesCompletos } = useQuery(ticketsQuery(id));
   const { data: alertas } = useQuery(apiAlertaQuery(id));
   const agora = new Date().toISOString();
   // Faixa: mudança de horário ou cancelamento de voos ainda relevantes.
@@ -262,13 +259,10 @@ function VisaoOrganizador({ id }: { id: string }) {
             titulo={`${proximoBilhete.origem_iata ?? proximoBilhete.origem_cidade ?? "?"} → ${proximoBilhete.destino_iata ?? proximoBilhete.destino_cidade ?? "?"}`}
             hora={horaNoFuso(proximoBilhete.partida_utc, proximoBilhete.partida_tz)}
             dia={dataBRCurta(chaveDia(proximoBilhete.partida_utc, proximoBilhete.partida_tz))}
-            local={[
+            local={
               [proximoBilhete.companhia, proximoBilhete.numero].filter(Boolean).join(" ") ||
-                (proximoBilhete.origem_cidade ?? ""),
-              proximoBilhete.tipo === "voo" ? textoTerminal(status?.[proximoBilhete.id], bilhetesCompletos?.find((b) => b.id === proximoBilhete.id)) : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+              (proximoBilhete.origem_cidade ?? "")
+            }
             tz={proximoBilhete.partida_tz}
             iso={proximoBilhete.partida_utc}
           />

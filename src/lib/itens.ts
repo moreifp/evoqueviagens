@@ -80,7 +80,6 @@ type Antes<T> = (T & { id: string }) | null | undefined;
 export type VooValores = {
   tipo: string; companhia: string | null; numero: string | null; localizador: string | null; grupo_reserva: string | null;
   origem_iata: string | null; destino_iata: string | null; origem_cidade: string | null; destino_cidade: string | null;
-  terminal_partida?: string | null;
   partida_utc: string; partida_tz: string; chegada_utc: string; chegada_tz: string;
   bag_mao_qtd?: number | null; bag_mao_kg?: number | null; item_pessoal?: boolean | null; bag_desp_qtd?: number | null; bag_desp_kg?: number | null;
 };
