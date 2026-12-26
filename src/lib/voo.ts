@@ -138,3 +138,15 @@ export function mesmoVoo(a: Parameters<typeof chaveVoo>[0] & { grupo_reserva?: s
   const [ca, na, da] = ka.split("|"), [cb, nb, db] = kb.split("|");
   return na === nb && da === db && (!ca || !cb) && !!a.grupo_reserva && a.grupo_reserva === b.grupo_reserva;
 }
+
+/**
+ * "Terminal 3" para os cartões do voo. Usa o terminal do status ao vivo (mais novo) e,
+ * sem ele, o que veio da reserva. Sem terminal conhecido devolve "" (o cartão não mostra nada).
+ */
+export function textoTerminal(
+  s: Pick<StatusVoo, "terminal_partida"> | null | undefined,
+  b: { terminal_partida?: string | null } | null | undefined,
+): string {
+  const t = (s?.terminal_partida || b?.terminal_partida || "").trim().replace(/^(terminal|term\.?|t)\s*/i, "");
+  return t ? `Terminal ${t}` : "";
+}

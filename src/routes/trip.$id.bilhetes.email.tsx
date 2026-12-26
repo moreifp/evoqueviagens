@@ -54,6 +54,7 @@ type Linha = {
   localizador: string;
   origem_iata: string;
   destino_iata: string;
+  terminal_partida: string;
   origem_cidade: string;
   destino_cidade: string;
   partida: string;
@@ -121,6 +122,7 @@ function TelaEmail() {
           localizador: t.localizador ?? "",
           origem_iata: oi,
           destino_iata: di,
+          terminal_partida: t.terminal_partida ?? "",
           origem_cidade: t.origem_cidade ?? a?.cidade ?? "",
           destino_cidade: t.destino_cidade ?? b?.cidade ?? "",
           partida: dataLocal(t.inicio),
@@ -158,6 +160,7 @@ function TelaEmail() {
             grupo_reserva: grupo,
             origem_iata: l.origem_iata || null,
             destino_iata: l.destino_iata || null,
+            terminal_partida: l.terminal_partida.trim() || null,
             origem_cidade: l.origem_cidade.trim() || null,
             destino_cidade: l.destino_cidade.trim() || null,
             partida_utc: localParaUtc(l.partida, l.partida_tz),

@@ -30,6 +30,7 @@ export type Ticket = {
   destino_iata: string | null;
   origem_cidade: string | null;
   destino_cidade: string | null;
+  terminal_partida?: string | null;
   partida_utc: string;
   partida_tz: string;
   chegada_utc: string;
