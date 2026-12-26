@@ -84,7 +84,7 @@ export function casarPessoa(nome: string, membros: Membro[], excluir?: Set<strin
 function trechoParaLeitura(t: Trecho): Leitura {
   return {
     tipo: t.tipo, titulo: null, companhia: t.companhia, numero: t.numero, localizador: t.localizador,
-    origem_iata: t.origem_iata, destino_iata: t.destino_iata, origem_cidade: t.origem_cidade,
+    origem_iata: t.origem_iata, destino_iata: t.destino_iata, terminal_partida: t.terminal_partida ?? null, origem_cidade: t.origem_cidade,
     destino_cidade: t.destino_cidade, inicio: t.inicio, fim: t.fim, local: null, cidade: null,
     valor: null, moeda: null, cancelamento_gratis_ate: null, politica_cancelamento: null,
     categoria: null, passageiros: t.passageiros, quartos: [], pessoas: [], bagagem: t.bagagem,

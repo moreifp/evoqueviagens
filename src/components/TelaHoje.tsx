@@ -33,7 +33,7 @@ import { linkGoogle } from "@/lib/mapas";
 import { abrirAnexo } from "@/lib/anexosOffline";
 import { carregarAeroportos, porIata, type Aeroporto } from "@/lib/aeroportos";
 import { euQuery, minhaPessoaQuery } from "@/lib/eu";
-import { chipDoStatus } from "@/lib/voo";
+import { chipDoStatus, textoTerminal } from "@/lib/voo";
 
 const DIA = (iso: string, tz: string) =>
   new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: tz })
@@ -185,6 +185,7 @@ export function TelaHoje({ trip }: { trip: Trip }) {
             <p className="mt-3 text-base font-semibold">
               {[
                 (pax?.assento ?? voo.assento) && `Assento ${pax?.assento ?? voo.assento}`,
+                textoTerminal(st, voo),
                 st?.portao_partida && `Portão ${st.portao_partida}`,
                 (pax?.localizador ?? voo.localizador) &&
                   `Reserva ${pax?.localizador ?? voo.localizador}`,

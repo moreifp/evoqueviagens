@@ -26,6 +26,7 @@ import { useEffect, useState } from "react";
 import { Autoria } from "@/components/Autoria";
 import { AnexosItem } from "@/components/AnexosItem";
 import { StatusVoo } from "@/components/StatusVoo";
+import { textoTerminal } from "@/lib/voo";
 import { VirarDespesa } from "@/components/VirarDespesa";
 import {
   conferenciaNomesQuery,
@@ -142,7 +143,7 @@ function Voo({ tripId, itemId }: { tripId: string; itemId: string }) {
               <p className="text-[40px] font-extrabold leading-none">{item.origem_iata ?? "—"}</p>
               <p className="num mt-1 text-3xl">{horaNoFuso(item.partida_utc, item.partida_tz)}</p>
               <p className="mt-1 text-base">
-                {[item.origem_cidade, st?.terminal_partida && `Terminal ${st.terminal_partida}`]
+                {[item.origem_cidade, textoTerminal(st, item)]
                   .filter(Boolean)
                   .join(" · ")}
               </p>

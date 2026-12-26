@@ -45,7 +45,7 @@ const schema = {
   additionalProperties: false,
   properties: {
     tipo: { type: "string", enum: [...TIPOS] },
-    titulo: s, companhia: s, numero: s, localizador: s, origem_iata: s, destino_iata: s,
+    titulo: s, companhia: s, numero: s, localizador: s, origem_iata: s, destino_iata: s, terminal_partida: s,
     origem_cidade: s, destino_cidade: s, inicio: s, fim: s, local: s, cidade: s,
     valor: { type: ["number", "null"] }, moeda: s, cancelamento_gratis_ate: s, politica_cancelamento: s,
     categoria: { type: ["string", "null"], enum: ["transporte", "hospedagem", "alimentacao", "mercado", "atracoes", "compras", "outros", null] },
@@ -60,12 +60,13 @@ const schema = {
     pessoas: { type: "array", items: { type: "string" } },
     bagagem: BAG_SCHEMA,
   },
-  required: ["bagagem", "tipo", "titulo", "companhia", "numero", "localizador", "origem_iata", "destino_iata", "origem_cidade", "destino_cidade", "inicio", "fim", "local", "cidade", "valor", "moeda", "cancelamento_gratis_ate", "politica_cancelamento", "categoria", "passageiros", "quartos", "pessoas"],
+  required: ["bagagem", "tipo", "titulo", "companhia", "numero", "localizador", "origem_iata", "destino_iata", "terminal_partida", "origem_cidade", "destino_cidade", "inicio", "fim", "local", "cidade", "valor", "moeda", "cancelamento_gratis_ate", "politica_cancelamento", "categoria", "passageiros", "quartos", "pessoas"],
 };
 
 const saida = z.object({
   tipo: z.enum(TIPOS), titulo: z.string().nullable(), companhia: z.string().nullable(), numero: z.string().nullable(),
   localizador: z.string().nullable(), origem_iata: z.string().nullable(), destino_iata: z.string().nullable(),
+  terminal_partida: z.string().nullable().optional().default(null),
   origem_cidade: z.string().nullable(), destino_cidade: z.string().nullable(), inicio: z.string().nullable(), fim: z.string().nullable(),
   local: z.string().nullable(), cidade: z.string().nullable(), valor: z.number().nullable(), moeda: z.string().nullable(),
   cancelamento_gratis_ate: z.string().nullable(), politica_cancelamento: z.string().nullable(), categoria: z.string().nullable(),
@@ -77,7 +78,7 @@ const saida = z.object({
 export type Leitura = z.infer<typeof saida>;
 
 const FOCO: Record<string, string> = {
-  voo: "O usuário está cadastrando um voo/trem/ônibus: foque em companhia, número, IATA, horários, passageiros (nome como no bilhete, assento, e-ticket) e franquia de bagagem (mão: quantidade e kg; item pessoal; despachada: quantidade e kg por mala) se estiver escrita. Localizador: use SEMPRE o código de reserva da companhia aérea (airline record locator / PNR da cia, ex.: DLPDCU); se houver também um código da agência (booking reference da agência), ignore-o.",
+  voo: "O usuário está cadastrando um voo/trem/ônibus: foque em companhia, número, IATA, horários, passageiros (nome como no bilhete, assento, e-ticket) e franquia de bagagem (mão: quantidade e kg; item pessoal; despachada: quantidade e kg por mala) se estiver escrita. Terminal de embarque (terminal_partida): só o terminal do aeroporto de partida, curto (ex.: 3, 2E, T1 → 1), se estiver escrito; senão null. Localizador: use SEMPRE o código de reserva da companhia aérea (airline record locator / PNR da cia, ex.: DLPDCU); se houver também um código da agência (booking reference da agência), ignore-o.",
   hotel: "O usuário está cadastrando uma hospedagem: titulo = nome do hotel, local = endereço, inicio = check-in, fim = check-out, quartos com hóspedes.",
   reserva: "O usuário está cadastrando uma reserva (carro, passeio, restaurante ou outro): titulo, local, início, fim e pessoas.",
   despesa: "O usuário está lançando uma despesa (recibo/nota): tipo = despesa, titulo = descrição curta, valor total, moeda, inicio = data, categoria.",
@@ -130,16 +131,17 @@ const segSchema = {
   type: "object", additionalProperties: false,
   properties: {
     tipo: { type: "string", enum: ["voo", "trem", "onibus"] }, companhia: s, numero: s, localizador: s,
-    origem_iata: s, destino_iata: s, origem_cidade: s, destino_cidade: s, inicio: s, fim: s,
+    origem_iata: s, destino_iata: s, terminal_partida: s, origem_cidade: s, destino_cidade: s, inicio: s, fim: s,
     bagagem: BAG_SCHEMA,
     passageiros: { type: "array", items: { type: "object", additionalProperties: false, properties: { nome: { type: "string" }, assento: s, eticket: s }, required: ["nome", "assento", "eticket"] } },
   },
-  required: ["tipo", "companhia", "numero", "localizador", "origem_iata", "destino_iata", "origem_cidade", "destino_cidade", "inicio", "fim", "bagagem", "passageiros"],
+  required: ["tipo", "companhia", "numero", "localizador", "origem_iata", "destino_iata", "terminal_partida", "origem_cidade", "destino_cidade", "inicio", "fim", "bagagem", "passageiros"],
 };
 const emailSchema = { type: "object", additionalProperties: false, properties: { trechos: { type: "array", items: segSchema } }, required: ["trechos"] };
 const trechoZ = z.object({
   tipo: z.enum(["voo", "trem", "onibus"]), companhia: z.string().nullable(), numero: z.string().nullable(), localizador: z.string().nullable(),
-  origem_iata: z.string().nullable(), destino_iata: z.string().nullable(), origem_cidade: z.string().nullable(), destino_cidade: z.string().nullable(),
+  origem_iata: z.string().nullable(), destino_iata: z.string().nullable(), terminal_partida: z.string().nullable().optional().default(null),
+  origem_cidade: z.string().nullable(), destino_cidade: z.string().nullable(),
   inicio: z.string().nullable(), fim: z.string().nullable(), bagagem: bagZ,
   passageiros: z.array(z.object({ nome: z.string(), assento: z.string().nullable(), eticket: z.string().nullable() })),
 });
@@ -158,8 +160,8 @@ export const lerEmailAgencia = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ trechos: Trecho[] }> => {
     if (!data.texto?.trim() && !data.arquivo) throw new Error("Cole o e-mail ou escolha um arquivo.");
     const instr = [
-      "Este é um bilhete/e-mail/print de reserva de transporte. Liste TODOS os trechos (ida, volta e cada conexão), um item por voo/trem — leia o documento inteiro, inclusive todas as páginas. Para cada trecho preencha companhia, número do voo (ex.: LA 8084), aeroportos de origem e destino (código IATA de 3 letras; deduza pela cidade/aeroporto escrito se o código não aparecer), partida e chegada com data e hora. O mesmo localizador e os mesmos passageiros valem para todos os trechos da reserva.",
-      "Extraia SOMENTE: companhia, número, localizador, aeroportos IATA, cidades, partida e chegada, passageiros (nome como no bilhete, assento, e-ticket) e franquia de bagagem.",
+      "Este é um bilhete/e-mail/print de reserva de transporte. Liste TODOS os trechos (ida, volta e cada conexão), um item por voo/trem — leia o documento inteiro, inclusive todas as páginas. Para cada trecho preencha companhia, número do voo (ex.: LA 8084), aeroportos de origem e destino (código IATA de 3 letras; deduza pela cidade/aeroporto escrito se o código não aparecer), partida e chegada com data e hora, e o terminal de embarque no aeroporto de partida se estiver escrito (só o número/letra, ex.: 3, 2E). O mesmo localizador e os mesmos passageiros valem para todos os trechos da reserva.",
+      "Extraia SOMENTE: companhia, número, localizador, aeroportos IATA, terminal de embarque, cidades, partida e chegada, passageiros (nome como no bilhete, assento, e-ticket) e franquia de bagagem.",
       "Localizador: use SEMPRE o código de reserva da companhia aérea (airline record locator / PNR da cia, ex.: DLPDCU); se houver também um código da agência (booking reference da agência), ignore-o.",
       "IGNORE totalmente preços, tarifas, taxas, impostos, comissão da agência, formas de pagamento, cartões e parcelas: não copie nada disso para nenhum campo.",
       "Datas: ISO local YYYY-MM-DDTHH:mm na hora do aeroporto. Não adivinhe: ausente = null. Nomes como 'Nome Sobrenome'.",
@@ -186,6 +188,7 @@ export const lerTudo = createServerFn({ method: "POST" })
       "Não adivinhe: campo ausente = null, lista ausente = []. Não liste despesas nem recibos. IGNORE cartões de crédito, parcelas e formas de pagamento.",
       "Datas: ISO local YYYY-MM-DDTHH:mm (hora do lugar), data simples YYYY-MM-DD. Moeda ISO 4217. IATA com 3 letras.",
       "Localizador de voo: use SEMPRE o código de reserva da companhia aérea (airline record locator / PNR da cia); se houver também um código da agência, ignore-o.",
+      "Voo: terminal_partida = terminal de embarque no aeroporto de partida, curto (ex.: 3, 2E), só se estiver escrito.",
       "Hotel: titulo = nome do hotel, local = endereço, inicio = check-in, fim = check-out. Nomes de pessoas como 'Nome Sobrenome'.",
     ].join(" ");
     const out = await chamarIA(montar(instr, data), "reservas_viagem", tudoSchema, escolherModelo(data, true), (o) => z.object({ itens: z.array(saida) }).parse(o));

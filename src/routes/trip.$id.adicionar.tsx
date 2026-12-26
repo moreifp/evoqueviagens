@@ -234,6 +234,7 @@ function Adicionar() {
             grupo_reserva: null,
             origem_iata: oi || null,
             destino_iata: di || null,
+            terminal_partida: it.terminal_partida?.trim() || null,
             origem_cidade: it.origem_cidade ?? a?.cidade ?? null,
             destino_cidade: it.destino_cidade ?? b?.cidade ?? null,
             partida_utc: localParaUtc(partida, ptz),
