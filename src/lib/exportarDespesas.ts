@@ -25,8 +25,8 @@ export function montarTabela(
     "Data",
     "Descrição",
     "Categoria",
-    "Pago por",
     "Moeda",
+    "Pago por",
     "Custo",
     ...ordem.map(nome),
   ];
@@ -77,8 +77,8 @@ export function montarTabela(
     l.data,
     l.desc,
     l.cat,
-    l.pagou,
     moeda,
+    l.pagou,
     l.custo / 100,
     ...ordem.map((p) => (l.efeito[p] ?? 0) / 100),
   ]);
@@ -89,8 +89,8 @@ export function montarTabela(
     hoje,
     "Saldo total",
     "",
-    "",
     moeda,
+    "",
     custoTotal / 100,
     ...ordem.map((p) => (saldos[p] ?? 0) / 100),
   ];
@@ -186,7 +186,7 @@ export const baixarExcel = (t: Tabela) =>
     ws.addRow([]);
     ws.addRow(t.total).font = { bold: true };
     ws.columns.forEach((c, i) => {
-      c.width = i === 1 ? 36 : i === 2 || i === 3 ? 18 : 14;
+      c.width = i === 1 ? 36 : i === 2 || i === 4 ? 18 : 14;
       if (i >= 5) c.numFmt = "#,##0.00";
     });
     const buf = await wb.xlsx.writeBuffer();
