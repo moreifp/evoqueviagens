@@ -21,11 +21,20 @@ export function montarTabela(
     ...[...envolvidos].filter((p) => !membros.some((m) => m.person_id === p)),
   ];
   const nome = (p: string) => membros.find((m) => m.person_id === p)?.nome ?? "Alguém";
-  const cabecalho = ["Data", "Descrição", "Categoria", "Custo", "Moeda", ...ordem.map(nome)];
+  const cabecalho = [
+    "Data",
+    "Descrição",
+    "Categoria",
+    "Custo",
+    "Pago por",
+    "Moeda",
+    ...ordem.map(nome),
+  ];
   type Linha = {
     data: string;
     desc: string;
     cat: string;
+    pagou: string;
     custo: number;
     efeito: Record<string, number>;
   };
@@ -43,6 +52,7 @@ export function montarTabela(
       data: d.data,
       desc: d.descricao,
       cat: d.pessoal ? `Pessoal · ${nome(d.pessoal_de ?? "")}` : cat,
+      pagou: [...new Set(d.pagadores.map((p) => p.person_id))].map(nome).join(" e "),
       custo: centavos(d.valor_moeda_base),
       efeito: ef,
     });
@@ -53,6 +63,7 @@ export function montarTabela(
       data: a.data,
       desc: `${nome(a.de_person_id)} pagou ${nome(a.para_person_id)}`,
       cat: "Pagamento",
+      pagou: nome(a.de_person_id),
       custo: c,
       efeito: { [a.de_person_id]: c, [a.para_person_id]: -c },
     });
@@ -67,6 +78,7 @@ export function montarTabela(
     l.desc,
     l.cat,
     l.custo / 100,
+    l.pagou,
     moeda,
     ...ordem.map((p) => (l.efeito[p] ?? 0) / 100),
   ]);
@@ -78,6 +90,7 @@ export function montarTabela(
     "Saldo total",
     "",
     custoTotal / 100,
+    "",
     moeda,
     ...ordem.map((p) => (saldos[p] ?? 0) / 100),
   ];
@@ -174,7 +187,7 @@ export const baixarExcel = (t: Tabela) =>
     ws.addRow(t.total).font = { bold: true };
     ws.columns.forEach((c, i) => {
       c.width = i === 1 ? 36 : i === 2 ? 20 : 14;
-      if (i === 3 || i >= 5) c.numFmt = "#,##0.00";
+      if (i === 3 || i >= 6) c.numFmt = "#,##0.00";
     });
     const buf = await wb.xlsx.writeBuffer();
     await entregar(
@@ -205,7 +218,7 @@ export const baixarPdf = (t: Tabela) =>
       headStyles: { fillColor: [12, 28, 44] },
       footStyles: { fillColor: [37, 96, 106] },
       columnStyles: Object.fromEntries(
-        t.cabecalho.map((_, i) => [i, { halign: i === 3 || i >= 5 ? "right" : "left" }]),
+        t.cabecalho.map((_, i) => [i, { halign: i === 3 || i >= 6 ? "right" : "left" }]),
       ),
     });
     await entregar(doc.output("blob"), `${t.arquivo}.pdf`);
