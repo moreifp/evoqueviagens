@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CreditCard, GripVertical, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -28,7 +28,6 @@ export function SeletorCartao({
   const [novo, setNovo] = useState<{ nome: string; final: string } | null>(null);
   const [apagar, setApagar] = useState<string | null>(null);
   const escolhido = cartoes.find((c) => c.id === valor);
-  const [arrastando, setArrastando] = useState<string | null>(null);
   const linhas = useRef(new Map<string, HTMLLIElement>());
 
   function trocarLista(f: (l: Cartao[]) => Cartao[]) {
@@ -63,33 +62,75 @@ export function SeletorCartao({
     }
   }
 
-  // Arrastar pela alça: a linha segue o dedo; ao soltar, grava a nova ordem.
-  function moverPara(clientY: number) {
-    if (!arrastando) return;
-    const ids = cartoes.map((c) => c.id);
-    let alvo = ids.length - 1;
-    for (let i = 0; i < ids.length; i++) {
-      const r = linhas.current.get(ids[i]!)?.getBoundingClientRect();
-      if (r && clientY < r.top + r.height / 2) {
-        alvo = i;
-        break;
-      }
-    }
-    const de = ids.indexOf(arrastando);
-    if (de < 0 || de === alvo) return;
-    trocarLista((l) => {
-      const n = [...l];
-      const [item] = n.splice(de, 1);
-      n.splice(alvo, 0, item!);
-      return n;
-    });
+  // Arrastar pela alça: só a linha arrastada se mexe (segue o dedo) e as outras abrem espaço.
+  // A lista não é reordenada durante o gesto (no iPhone isso soltava o dedo e marcava as de cima);
+  // a nova ordem é aplicada e gravada ao soltar.
+  const [drag, setDrag] = useState<{
+    id: string;
+    de: number;
+    para: number;
+    dy: number;
+    passo: number;
+  } | null>(null);
+  const gesto = useRef<{ y0: number; centros: number[]; de: number; passo: number } | null>(null);
+  const dragRef = useRef(drag);
+  dragRef.current = drag;
+  const cartoesRef = useRef(cartoes);
+  cartoesRef.current = cartoes;
+
+  function comecar(e: React.PointerEvent, c: Cartao, i: number) {
+    e.preventDefault();
+    setApagar(null);
+    const rects = cartoes.map((x) => linhas.current.get(x.id)?.getBoundingClientRect());
+    const r = rects[i];
+    if (!r) return;
+    const passo = r.height + 8; // altura da linha + espaço entre linhas (space-y-2)
+    gesto.current = {
+      y0: e.clientY,
+      centros: rects.map((x) => (x ? x.top + x.height / 2 : 0)),
+      de: i,
+      passo,
+    };
+    setDrag({ id: c.id, de: i, para: i, dy: 0, passo });
   }
-  async function soltar() {
-    if (!arrastando) return;
-    setArrastando(null);
-    const mudados = cartoes.map((c, i) => ({ c, i })).filter(({ c, i }) => c.ordem !== i);
-    if (!mudados.length) return;
-    trocarLista((l) => l.map((c, i) => ({ ...c, ordem: i })));
+
+  useEffect(() => {
+    if (!drag) return;
+    const mover = (e: PointerEvent) => {
+      const g = gesto.current;
+      if (!g) return;
+      e.preventDefault();
+      const dy = e.clientY - g.y0;
+      const centro = g.centros[g.de]! + dy;
+      let para = 0;
+      g.centros.forEach((c, j) => {
+        if (j !== g.de && c < centro) para++;
+      });
+      setDrag((d) => (d ? { ...d, dy, para } : d));
+    };
+    const soltar = () => {
+      gesto.current = null;
+      const d = dragRef.current;
+      setDrag(null);
+      if (d && d.para !== d.de) void gravarOrdem(d.de, d.para);
+    };
+    window.addEventListener("pointermove", mover, { passive: false });
+    window.addEventListener("pointerup", soltar);
+    window.addEventListener("pointercancel", soltar);
+    return () => {
+      window.removeEventListener("pointermove", mover);
+      window.removeEventListener("pointerup", soltar);
+      window.removeEventListener("pointercancel", soltar);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag?.id]);
+
+  async function gravarOrdem(de: number, para: number) {
+    const lista = [...cartoesRef.current];
+    const [item] = lista.splice(de, 1);
+    lista.splice(para, 0, item!);
+    const mudados = lista.map((c, i) => ({ c, i })).filter(({ c, i }) => c.ordem !== i);
+    trocarLista(() => lista.map((c, i) => ({ ...c, ordem: i })));
     try {
       for (const { c, i } of mudados)
         await mutar({ tipo: "update", tabela: "payment_card", id: c.id, valores: { ordem: i } });
@@ -97,6 +138,15 @@ export function SeletorCartao({
       toast("Não conseguimos guardar a ordem.");
       void qc.invalidateQueries({ queryKey: cartoesQuery().queryKey });
     }
+  }
+
+  /** Deslocamento de cada linha durante o arrasto. */
+  function deslocamento(i: number) {
+    if (!drag) return 0;
+    if (i === drag.de) return drag.dy;
+    if (drag.de < drag.para && i > drag.de && i <= drag.para) return -drag.passo;
+    if (drag.para < drag.de && i >= drag.para && i < drag.de) return drag.passo;
+    return 0;
   }
 
   async function remover(c: Cartao) {
@@ -159,8 +209,11 @@ export function SeletorCartao({
               </button>
             </div>
 
-            <ul className="space-y-2">
-              {cartoes.map((c) => {
+            <ul
+              className={`space-y-2 select-none ${drag ? "[&_button]:pointer-events-none" : ""}`}
+              style={{ WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
+            >
+              {cartoes.map((c, i) => {
                 const on = c.id === valor;
                 return (
                   <li
@@ -169,25 +222,18 @@ export function SeletorCartao({
                       if (el) linhas.current.set(c.id, el);
                       else linhas.current.delete(c.id);
                     }}
-                    className={`flex items-center gap-2 rounded-2xl ${arrastando === c.id ? "relative z-10 shadow-lg ring-4 ring-teal" : ""}`}
+                    className={`relative flex items-center gap-2 rounded-2xl bg-background ${drag?.id === c.id ? "z-10 shadow-lg ring-4 ring-teal" : "transition-transform duration-150"}`}
+                    style={{ transform: `translateY(${deslocamento(i)}px)` }}
                   >
-                    <button
-                      type="button"
+                    <span
+                      role="button"
                       aria-label={`Arrastar ${rotuloCartao(c)}`}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        setApagar(null);
-                        setArrastando(c.id);
-                      }}
-                      onPointerMove={(e) => arrastando === c.id && moverPara(e.clientY)}
-                      onPointerUp={() => void soltar()}
-                      onPointerCancel={() => void soltar()}
+                      onPointerDown={(e) => comecar(e, c, i)}
                       style={{ touchAction: "none" }}
                       className="flex h-14 w-10 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing"
                     >
                       <GripVertical size={28} strokeWidth={2.2} />
-                    </button>
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
