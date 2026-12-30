@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as { from: (t: string) => any };
 
-export type Cartao = { id: string; nome: string; final: string | null };
+export type Cartao = { id: string; nome: string; final: string | null; ordem: number | null };
 
 export const cartoesQuery = () =>
   queryOptions({
@@ -14,8 +14,9 @@ export const cartoesQuery = () =>
     queryFn: async (): Promise<Cartao[]> => {
       const { data, error } = await db
         .from("payment_card")
-        .select("id, nome, final")
+        .select("id, nome, final, ordem")
         .is("deleted_at", null)
+        .order("ordem", { ascending: true, nullsFirst: false })
         .order("nome");
       if (error) throw error;
       return data ?? [];

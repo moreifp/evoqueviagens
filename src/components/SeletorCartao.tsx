@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CreditCard, Plus, Trash2, X } from "lucide-react";
+import { Check, CreditCard, GripVertical, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cartoesQuery, rotuloCartao, type Cartao } from "@/lib/cartoes";
 import { mutar } from "@/lib/outbox";
@@ -8,8 +8,13 @@ import { novoId } from "@/lib/itens";
 
 /**
  * Botão "Cartão" (com qual cartão eu paguei). Abre uma folha com os meus cartões:
- * tocar escolhe, a lixeira apaga, "Novo cartão" acrescenta (nome/tipo + 4 últimos dígitos).
+ * tocar escolhe, a lixeira apaga, "Novo cartão" acrescenta (nome/tipo + 4 últimos dígitos)
+ * e a alça à esquerda arrasta para mudar a ordem (os da viagem primeiro).
  */
+const emOrdem = (a: Cartao, b: Cartao) =>
+  (a.ordem ?? Number.MAX_SAFE_INTEGER) - (b.ordem ?? Number.MAX_SAFE_INTEGER) ||
+  a.nome.localeCompare(b.nome);
+
 export function SeletorCartao({
   valor,
   onEscolher,
@@ -23,6 +28,8 @@ export function SeletorCartao({
   const [novo, setNovo] = useState<{ nome: string; final: string } | null>(null);
   const [apagar, setApagar] = useState<string | null>(null);
   const escolhido = cartoes.find((c) => c.id === valor);
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const linhas = useRef(new Map<string, HTMLLIElement>());
 
   function trocarLista(f: (l: Cartao[]) => Cartao[]) {
     qc.setQueryData<Cartao[]>(cartoesQuery().queryKey, (l) => f(l ?? []));
@@ -33,8 +40,14 @@ export function SeletorCartao({
     const nome = novo.nome.trim();
     const final = novo.final.replace(/\D/g, "");
     if (!nome || (final && final.length !== 4)) return;
-    const c: Cartao = { id: novoId(), nome, final: final || null };
-    trocarLista((l) => [...l, c].sort((a, b) => a.nome.localeCompare(b.nome)));
+    const ordens = cartoes.map((x) => x.ordem).filter((o): o is number => o != null);
+    const c: Cartao = {
+      id: novoId(),
+      nome,
+      final: final || null,
+      ordem: ordens.length ? Math.max(...ordens) + 1 : null,
+    };
+    trocarLista((l) => [...l, c].sort(emOrdem));
     setNovo(null);
     onEscolher(c.id);
     setAberto(false);
@@ -47,6 +60,42 @@ export function SeletorCartao({
     } catch {
       toast("Não conseguimos guardar o cartão.");
       trocarLista((l) => l.filter((x) => x.id !== c.id));
+    }
+  }
+
+  // Arrastar pela alça: a linha segue o dedo; ao soltar, grava a nova ordem.
+  function moverPara(clientY: number) {
+    if (!arrastando) return;
+    const ids = cartoes.map((c) => c.id);
+    let alvo = ids.length - 1;
+    for (let i = 0; i < ids.length; i++) {
+      const r = linhas.current.get(ids[i]!)?.getBoundingClientRect();
+      if (r && clientY < r.top + r.height / 2) {
+        alvo = i;
+        break;
+      }
+    }
+    const de = ids.indexOf(arrastando);
+    if (de < 0 || de === alvo) return;
+    trocarLista((l) => {
+      const n = [...l];
+      const [item] = n.splice(de, 1);
+      n.splice(alvo, 0, item!);
+      return n;
+    });
+  }
+  async function soltar() {
+    if (!arrastando) return;
+    setArrastando(null);
+    const mudados = cartoes.map((c, i) => ({ c, i })).filter(({ c, i }) => c.ordem !== i);
+    if (!mudados.length) return;
+    trocarLista((l) => l.map((c, i) => ({ ...c, ordem: i })));
+    try {
+      for (const { c, i } of mudados)
+        await mutar({ tipo: "update", tabela: "payment_card", id: c.id, valores: { ordem: i } });
+    } catch {
+      toast("Não conseguimos guardar a ordem.");
+      void qc.invalidateQueries({ queryKey: cartoesQuery().queryKey });
     }
   }
 
@@ -114,7 +163,31 @@ export function SeletorCartao({
               {cartoes.map((c) => {
                 const on = c.id === valor;
                 return (
-                  <li key={c.id} className="flex items-center gap-2">
+                  <li
+                    key={c.id}
+                    ref={(el) => {
+                      if (el) linhas.current.set(c.id, el);
+                      else linhas.current.delete(c.id);
+                    }}
+                    className={`flex items-center gap-2 rounded-2xl ${arrastando === c.id ? "relative z-10 shadow-lg ring-4 ring-teal" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`Arrastar ${rotuloCartao(c)}`}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        setApagar(null);
+                        setArrastando(c.id);
+                      }}
+                      onPointerMove={(e) => arrastando === c.id && moverPara(e.clientY)}
+                      onPointerUp={() => void soltar()}
+                      onPointerCancel={() => void soltar()}
+                      style={{ touchAction: "none" }}
+                      className="flex h-14 w-10 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing"
+                    >
+                      <GripVertical size={28} strokeWidth={2.2} />
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
