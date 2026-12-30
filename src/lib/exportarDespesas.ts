@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import type { Acerto, Expense, Membro } from "./data";
 import { CATEGORIAS } from "./categorias";
-import { centavos, saldosDaViagem } from "./divisao";
+import { centavos } from "./divisao";
 
 /** Tabela no formato do Splitwise: cada coluna de pessoa = quanto pagou − sua parte (positivo = tem a receber). */
 export function montarTabela(
@@ -11,18 +11,30 @@ export function montarTabela(
   membros: Membro[],
   moeda: string,
 ) {
+  // Só quem aparece em alguma despesa ou acerto (convidados que não entraram em nada ficam de fora).
+  const envolvidos = new Set<string>();
+  for (const d of despesas)
+    if (!d.pessoal) for (const p of [...d.pagadores, ...d.partes]) envolvidos.add(p.person_id);
+  for (const a of acertos) envolvidos.add(a.de_person_id).add(a.para_person_id);
   const ordem = [
-    ...new Set([
-      ...membros.map((m) => m.person_id),
-      ...Object.keys(saldosDaViagem(despesas, acertos)),
-    ]),
+    ...membros.map((m) => m.person_id).filter((p) => envolvidos.has(p)),
+    ...[...envolvidos].filter((p) => !membros.some((m) => m.person_id === p)),
   ];
   const nome = (p: string) => membros.find((m) => m.person_id === p)?.nome ?? "Alguém";
-  const cabecalho = ["Data", "Descrição", "Categoria", "Custo", "Moeda", ...ordem.map(nome)];
+  const cabecalho = [
+    "Data",
+    "Descrição",
+    "Categoria",
+    "Pago por",
+    "Moeda",
+    "Custo",
+    ...ordem.map(nome),
+  ];
   type Linha = {
     data: string;
     desc: string;
     cat: string;
+    pagou: string;
     custo: number;
     efeito: Record<string, number>;
   };
@@ -40,6 +52,7 @@ export function montarTabela(
       data: d.data,
       desc: d.descricao,
       cat: d.pessoal ? `Pessoal · ${nome(d.pessoal_de ?? "")}` : cat,
+      pagou: [...new Set(d.pagadores.map((p) => p.person_id))].map(nome).join(" e "),
       custo: centavos(d.valor_moeda_base),
       efeito: ef,
     });
@@ -50,22 +63,37 @@ export function montarTabela(
       data: a.data,
       desc: `${nome(a.de_person_id)} pagou ${nome(a.para_person_id)}`,
       cat: "Pagamento",
+      pagou: nome(a.de_person_id),
       custo: c,
       efeito: { [a.de_person_id]: c, [a.para_person_id]: -c },
     });
   }
   linhas.sort((a, b) => a.data.localeCompare(b.data));
-  const saldos = saldosDaViagem(despesas, acertos);
+  // Saldo = soma de cada coluna (bate com as linhas; cada linha soma zero entre os participantes).
+  const saldos: Record<string, number> = {};
+  for (const l of linhas)
+    for (const [p, v] of Object.entries(l.efeito)) saldos[p] = (saldos[p] ?? 0) + v;
   const corpo = linhas.map((l) => [
     l.data,
     l.desc,
     l.cat,
-    l.custo / 100,
+    l.pagou,
     moeda,
+    l.custo / 100,
     ...ordem.map((p) => (l.efeito[p] ?? 0) / 100),
   ]);
   const hoje = new Date().toISOString().slice(0, 10);
-  const total = [hoje, "Saldo total", "", "", moeda, ...ordem.map((p) => (saldos[p] ?? 0) / 100)];
+  // Custo total = soma das despesas (os acertos "X pagou Y" não são custo da viagem).
+  const custoTotal = despesas.reduce((s, d) => s + centavos(d.valor_moeda_base), 0);
+  const total = [
+    hoje,
+    "Saldo total",
+    "",
+    "",
+    moeda,
+    custoTotal / 100,
+    ...ordem.map((p) => (saldos[p] ?? 0) / 100),
+  ];
   const arquivo = `${nomeViagem
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -151,7 +179,6 @@ export const baixarExcel = (t: Tabela) =>
     const { default: ExcelJS } = await import("exceljs");
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet(t.titulo.slice(0, 31) || "Despesas");
-    ws.addRow([t.titulo]).font = { bold: true, size: 14 };
     const cab = ws.addRow(t.cabecalho);
     cab.font = { bold: true };
     ws.addRow([]);
@@ -159,8 +186,8 @@ export const baixarExcel = (t: Tabela) =>
     ws.addRow([]);
     ws.addRow(t.total).font = { bold: true };
     ws.columns.forEach((c, i) => {
-      c.width = i === 1 ? 36 : i === 2 ? 20 : 14;
-      if (i === 3 || i >= 5) c.numFmt = "#,##0.00";
+      c.width = i === 1 ? 36 : i === 2 || i === 3 ? 18 : 14;
+      if (i >= 5) c.numFmt = "#,##0.00";
     });
     const buf = await wb.xlsx.writeBuffer();
     await entregar(
@@ -191,7 +218,7 @@ export const baixarPdf = (t: Tabela) =>
       headStyles: { fillColor: [12, 28, 44] },
       footStyles: { fillColor: [37, 96, 106] },
       columnStyles: Object.fromEntries(
-        t.cabecalho.map((_, i) => [i, { halign: i === 3 || i >= 5 ? "right" : "left" }]),
+        t.cabecalho.map((_, i) => [i, { halign: i >= 5 ? "right" : "left" }]),
       ),
     });
     await entregar(doc.output("blob"), `${t.arquivo}.pdf`);
