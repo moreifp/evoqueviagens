@@ -27,6 +27,8 @@ import { comprimir } from "@/lib/imagem";
 import { impressao } from "@/lib/despesas";
 import { transcreverRecibo } from "@/lib/recibo.functions";
 import { ehReciboStorage, reciboUrlQuery, subirRecibo, temRecibo } from "@/lib/reciboArquivo";
+import { SeletorCartao } from "@/components/SeletorCartao";
+import { cartaoDasDespesasQuery } from "@/lib/cartoes";
 
 export const Route = createFileRoute("/trip/$id/despesas/$eid")({
   head: () => ({
@@ -55,6 +57,20 @@ function Detalhe() {
   const { data: despesas } = useSuspenseQuery(expensesQuery(id));
   const { data: membros } = useSuspenseQuery(membersQuery(id));
   const d = despesas.find((x) => x.id === eid);
+  const { data: cartaoDasDespesas } = useQuery(cartaoDasDespesasQuery());
+  const euId = membros.find((m) => m.meu)?.person_id ?? null;
+  async function escolherCartao(cardId: string | null) {
+    qc.setQueryData<Record<string, string | null>>(cartaoDasDespesasQuery().queryKey, (m) => ({
+      ...(m ?? {}),
+      [eid]: cardId,
+    }));
+    await mutar({
+      tipo: "upsert",
+      tabela: "expense_card",
+      valores: { expense_id: eid, card_id: cardId, updated_at: new Date().toISOString() },
+      onConflict: "expense_id,account_id",
+    }).catch(() => toast("Não conseguimos guardar o cartão."));
+  }
   const [telaCheia, setTelaCheia] = useState(false);
   const [online, setOnline] = useState(true);
   const [atualizando, setAtualizando] = useState(false);
@@ -64,13 +80,17 @@ function Detalhe() {
   const lerConta = useServerFn(transcreverRecibo);
   // Recibo: no storage (recibo_path "trip/…", URL assinada de 10 min) ou, no formato antigo, data URL buscada só desta despesa.
   const comRecibo = !!d && temRecibo(d);
-  const { data: reciboUrl } = useQuery({ ...reciboUrlQuery(eid, d?.recibo_path), enabled: comRecibo });
+  const { data: reciboUrl } = useQuery({
+    ...reciboUrlQuery(eid, d?.recibo_path),
+    enabled: comRecibo,
+  });
   const urlRecibo = comRecibo ? (d?.comprovante_url ?? reciboUrl ?? null) : null;
   // Texto lido fica na própria despesa (recibo_texto). No formato antigo, ligado à foto por uma impressão.
   useEffect(() => {
     if (!d?.recibo_texto) setTextoConta(null);
     else if (ehReciboStorage(d.recibo_path)) setTextoConta(d.recibo_texto);
-    else if (d.recibo_path && urlRecibo && d.recibo_path === impressao(urlRecibo)) setTextoConta(d.recibo_texto);
+    else if (d.recibo_path && urlRecibo && d.recibo_path === impressao(urlRecibo))
+      setTextoConta(d.recibo_texto);
     else setTextoConta(null);
   }, [d?.recibo_texto, d?.recibo_path, urlRecibo]);
   useEffect(() => {
@@ -90,10 +110,17 @@ function Detalhe() {
     if (!d) return;
     qc.setQueryData<Expense[]>(key, (l) =>
       (l ?? []).map((e) =>
-        e.id === d.id ? { ...e, ...v, tem_comprovante: !!v.comprovante_url, recibo_texto: null } : e,
+        e.id === d.id
+          ? { ...e, ...v, tem_comprovante: !!v.comprovante_url, recibo_texto: null }
+          : e,
       ),
     );
-    await mutar({ tipo: "update", tabela: "expense", id: d.id, valores: { ...v, recibo_texto: null } });
+    await mutar({
+      tipo: "update",
+      tabela: "expense",
+      id: d.id,
+      valores: { ...v, recibo_texto: null },
+    });
   }
 
   /** Troca ou tira o recibo. Com internet vai para o storage; sem internet fica em data URL (formato antigo). */
@@ -330,6 +357,12 @@ function Detalhe() {
               </li>
             ))}
           </ul>
+          {euId && uid === trip.owner_id && d.pagadores.some((p) => p.person_id === euId) && (
+            <SeletorCartao
+              valor={cartaoDasDespesas?.[eid] ?? null}
+              onEscolher={(c) => void escolherCartao(c)}
+            />
+          )}
         </section>
 
         {!d.pessoal && (
@@ -440,11 +473,7 @@ function Detalhe() {
             >
               <X size={26} strokeWidth={2.2} /> Fechar
             </button>
-            <img
-              src={urlRecibo}
-              alt="Recibo"
-              className="min-h-0 flex-1 object-contain p-2"
-            />
+            <img src={urlRecibo} alt="Recibo" className="min-h-0 flex-1 object-contain p-2" />
           </div>
         )}
 

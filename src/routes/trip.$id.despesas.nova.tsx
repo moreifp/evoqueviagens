@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -43,6 +43,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { transcreverRecibo } from "@/lib/recibo.functions";
 import { subirRecibo, temRecibo } from "@/lib/reciboArquivo";
 import { comprimir } from "@/lib/imagem";
+import { SeletorCartao } from "@/components/SeletorCartao";
+import { cartaoDasDespesasQuery } from "@/lib/cartoes";
 
 const s = (v: unknown) => {
   if (typeof v !== "string") return "";
@@ -164,6 +166,11 @@ function NovaDespesa() {
         ? { [eu]: "" }
         : {},
   );
+  // Com qual cartão eu paguei (privado, só a minha conta vê)
+  const { data: cartaoDasDespesas } = useQuery(cartaoDasDespesasQuery());
+  const cartaoSalvo = editando ? (cartaoDasDespesas?.[editando.id] ?? null) : null;
+  const [cartao, setCartao] = useState<string | null | undefined>(undefined);
+  const cartaoAtual = cartao === undefined ? cartaoSalvo : cartao;
   const [pessoal, setPessoal] = useState(editando?.pessoal ?? false);
   const [pessoalDe, setPessoalDe] = useState<string | null>(editando?.pessoal_de ?? null);
   const [taxaTxt, setTaxaTxt] = useState(editando ? String(editando.taxa_cambio) : "1");
@@ -415,6 +422,24 @@ function NovaDespesa() {
         funcao: "salvar_despesa",
         args: { _d: d, _pagadores: pagadoresJ, _partes: partesJ },
       });
+      // Cartão: só quando eu paguei (total ou parte); se deixei de pagar, tira o cartão.
+      const cartaoFinal = eu && idsPag.includes(eu) ? (cartaoAtual ?? null) : null;
+      if (cartaoFinal !== cartaoSalvo) {
+        qc.setQueryData<Record<string, string | null>>(cartaoDasDespesasQuery().queryKey, (m) => ({
+          ...(m ?? {}),
+          [expenseId]: cartaoFinal,
+        }));
+        await mutar({
+          tipo: "upsert",
+          tabela: "expense_card",
+          valores: {
+            expense_id: expenseId,
+            card_id: cartaoFinal,
+            updated_at: new Date().toISOString(),
+          },
+          onConflict: "expense_id,account_id",
+        }).catch(() => toast("Não conseguimos guardar o cartão."));
+      }
       if (recibo && d.comprovante_url && impressao(d.comprovante_url) === recibo.path)
         await mutar({
           tipo: "update",
@@ -428,7 +453,8 @@ function NovaDespesa() {
         recibo_path: d.recibo_path ?? editando?.recibo_path ?? null,
         recibo_texto: d.recibo_path ? d.recibo_texto : (editando?.recibo_texto ?? null),
         tem_comprovante: !!d.comprovante_url || (!d.recibo_path && !!editando?.tem_comprovante),
-        comprovante_url: d.comprovante_url ?? (d.recibo_path ? null : (editando?.comprovante_url ?? null)),
+        comprovante_url:
+          d.comprovante_url ?? (d.recibo_path ? null : (editando?.comprovante_url ?? null)),
         pago_por: pagadoresJ[0]!.person_id,
         criado_por: editando?.criado_por ?? uid ?? null,
         editado_em: editando ? new Date().toISOString() : null,
@@ -623,6 +649,9 @@ function NovaDespesa() {
                 <Check size={24} strokeWidth={2.2} /> Pôr
               </button>
             </div>
+          )}
+          {eu && idsPag.includes(eu) && uid === trip.owner_id && (
+            <SeletorCartao valor={cartaoAtual} onEscolher={setCartao} />
           )}
           {variosPag && (
             <div className="mt-2 space-y-2">
