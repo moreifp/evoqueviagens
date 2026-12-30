@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import type { Acerto, Expense, Membro } from "./data";
 import { CATEGORIAS } from "./categorias";
-import { centavos, saldosDaViagem } from "./divisao";
+import { centavos } from "./divisao";
 
 /** Tabela no formato do Splitwise: cada coluna de pessoa = quanto pagou − sua parte (positivo = tem a receber). */
 export function montarTabela(
@@ -11,11 +11,14 @@ export function montarTabela(
   membros: Membro[],
   moeda: string,
 ) {
+  // Só quem aparece em alguma despesa ou acerto (convidados que não entraram em nada ficam de fora).
+  const envolvidos = new Set<string>();
+  for (const d of despesas)
+    if (!d.pessoal) for (const p of [...d.pagadores, ...d.partes]) envolvidos.add(p.person_id);
+  for (const a of acertos) envolvidos.add(a.de_person_id).add(a.para_person_id);
   const ordem = [
-    ...new Set([
-      ...membros.map((m) => m.person_id),
-      ...Object.keys(saldosDaViagem(despesas, acertos)),
-    ]),
+    ...membros.map((m) => m.person_id).filter((p) => envolvidos.has(p)),
+    ...[...envolvidos].filter((p) => !membros.some((m) => m.person_id === p)),
   ];
   const nome = (p: string) => membros.find((m) => m.person_id === p)?.nome ?? "Alguém";
   const cabecalho = ["Data", "Descrição", "Categoria", "Custo", "Moeda", ...ordem.map(nome)];
@@ -55,7 +58,10 @@ export function montarTabela(
     });
   }
   linhas.sort((a, b) => a.data.localeCompare(b.data));
-  const saldos = saldosDaViagem(despesas, acertos);
+  // Saldo = soma de cada coluna (bate com as linhas; cada linha soma zero entre os participantes).
+  const saldos: Record<string, number> = {};
+  for (const l of linhas)
+    for (const [p, v] of Object.entries(l.efeito)) saldos[p] = (saldos[p] ?? 0) + v;
   const corpo = linhas.map((l) => [
     l.data,
     l.desc,
@@ -151,7 +157,6 @@ export const baixarExcel = (t: Tabela) =>
     const { default: ExcelJS } = await import("exceljs");
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet(t.titulo.slice(0, 31) || "Despesas");
-    ws.addRow([t.titulo]).font = { bold: true, size: 14 };
     const cab = ws.addRow(t.cabecalho);
     cab.font = { bold: true };
     ws.addRow([]);
