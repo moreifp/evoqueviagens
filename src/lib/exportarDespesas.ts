@@ -71,7 +71,16 @@ export function montarTabela(
     ...ordem.map((p) => (l.efeito[p] ?? 0) / 100),
   ]);
   const hoje = new Date().toISOString().slice(0, 10);
-  const total = [hoje, "Saldo total", "", "", moeda, ...ordem.map((p) => (saldos[p] ?? 0) / 100)];
+  // Custo total = soma das despesas (os acertos "X pagou Y" não são custo da viagem).
+  const custoTotal = despesas.reduce((s, d) => s + centavos(d.valor_moeda_base), 0);
+  const total = [
+    hoje,
+    "Saldo total",
+    "",
+    custoTotal / 100,
+    moeda,
+    ...ordem.map((p) => (saldos[p] ?? 0) / 100),
+  ];
   const arquivo = `${nomeViagem
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
