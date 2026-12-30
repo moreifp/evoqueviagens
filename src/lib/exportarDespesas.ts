@@ -11,15 +11,12 @@ export function montarTabela(
   membros: Membro[],
   moeda: string,
 ) {
-  // Só quem aparece em alguma despesa ou acerto (convidados que não entraram em nada ficam de fora).
+  // Todos os participantes da viagem (mesmo com zero) e, no fim, quem aparece numa despesa sem ser membro.
   const envolvidos = new Set<string>();
   for (const d of despesas)
     if (!d.pessoal) for (const p of [...d.pagadores, ...d.partes]) envolvidos.add(p.person_id);
   for (const a of acertos) envolvidos.add(a.de_person_id).add(a.para_person_id);
-  const ordem = [
-    ...membros.map((m) => m.person_id).filter((p) => envolvidos.has(p)),
-    ...[...envolvidos].filter((p) => !membros.some((m) => m.person_id === p)),
-  ];
+  const ordem = [...new Set([...membros.map((m) => m.person_id), ...envolvidos])];
   const nome = (p: string) => membros.find((m) => m.person_id === p)?.nome ?? "Alguém";
   const cabecalho = [
     "Data",
