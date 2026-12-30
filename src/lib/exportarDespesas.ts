@@ -25,9 +25,9 @@ export function montarTabela(
     "Data",
     "Descrição",
     "Categoria",
-    "Custo",
     "Pago por",
     "Moeda",
+    "Custo",
     ...ordem.map(nome),
   ];
   type Linha = {
@@ -77,9 +77,9 @@ export function montarTabela(
     l.data,
     l.desc,
     l.cat,
-    l.custo / 100,
     l.pagou,
     moeda,
+    l.custo / 100,
     ...ordem.map((p) => (l.efeito[p] ?? 0) / 100),
   ]);
   const hoje = new Date().toISOString().slice(0, 10);
@@ -89,9 +89,9 @@ export function montarTabela(
     hoje,
     "Saldo total",
     "",
-    custoTotal / 100,
     "",
     moeda,
+    custoTotal / 100,
     ...ordem.map((p) => (saldos[p] ?? 0) / 100),
   ];
   const arquivo = `${nomeViagem
@@ -186,8 +186,8 @@ export const baixarExcel = (t: Tabela) =>
     ws.addRow([]);
     ws.addRow(t.total).font = { bold: true };
     ws.columns.forEach((c, i) => {
-      c.width = i === 1 ? 36 : i === 2 ? 20 : 14;
-      if (i === 3 || i >= 6) c.numFmt = "#,##0.00";
+      c.width = i === 1 ? 36 : i === 2 || i === 3 ? 18 : 14;
+      if (i >= 5) c.numFmt = "#,##0.00";
     });
     const buf = await wb.xlsx.writeBuffer();
     await entregar(
@@ -218,7 +218,7 @@ export const baixarPdf = (t: Tabela) =>
       headStyles: { fillColor: [12, 28, 44] },
       footStyles: { fillColor: [37, 96, 106] },
       columnStyles: Object.fromEntries(
-        t.cabecalho.map((_, i) => [i, { halign: i === 3 || i >= 6 ? "right" : "left" }]),
+        t.cabecalho.map((_, i) => [i, { halign: i >= 5 ? "right" : "left" }]),
       ),
     });
     await entregar(doc.output("blob"), `${t.arquivo}.pdf`);
