@@ -1,7 +1,7 @@
 import { resumoSaldos } from "@/lib/saldos";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowLeftRight,
   ChevronDown,
@@ -19,7 +19,7 @@ import { fmtMoney } from "@/lib/format";
 import { acharMoeda } from "@/lib/moedas";
 import { nomeCurto, useUid } from "@/lib/despesas";
 import { LinhaDespesa } from "@/components/LinhaDespesa";
-import { baixarExcel, baixarPdf, montarTabela } from "@/lib/exportarDespesas";
+import { baixarExcel, baixarPdf, montarTabela, prepararExportacao } from "@/lib/exportarDespesas";
 import { SaldosViagem } from "@/components/SaldosViagem";
 import { LinkDespesas } from "@/components/LinkDespesas";
 
@@ -58,6 +58,7 @@ function Lista() {
   const [mostrarDivisao, setMostrarDivisao] = useState(false);
   const [mostrarLista, setMostrarLista] = useState(false);
   const org = uid === trip.owner_id;
+  useEffect(() => prepararExportacao(), []);
   const moeda = trip.moeda_base;
   const nomeMoeda = (acharMoeda(moeda)?.nome ?? moeda).toLowerCase();
 
