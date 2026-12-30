@@ -11,22 +11,19 @@ export function montarTabela(
   membros: Membro[],
   moeda: string,
 ) {
-  // Só quem aparece em alguma despesa ou acerto (convidados que não entraram em nada ficam de fora).
+  // Todos os participantes da viagem (mesmo com zero) e, no fim, quem aparece numa despesa sem ser membro.
   const envolvidos = new Set<string>();
   for (const d of despesas)
     if (!d.pessoal) for (const p of [...d.pagadores, ...d.partes]) envolvidos.add(p.person_id);
   for (const a of acertos) envolvidos.add(a.de_person_id).add(a.para_person_id);
-  const ordem = [
-    ...membros.map((m) => m.person_id).filter((p) => envolvidos.has(p)),
-    ...[...envolvidos].filter((p) => !membros.some((m) => m.person_id === p)),
-  ];
+  const ordem = [...new Set([...membros.map((m) => m.person_id), ...envolvidos])];
   const nome = (p: string) => membros.find((m) => m.person_id === p)?.nome ?? "Alguém";
   const cabecalho = [
     "Data",
     "Descrição",
     "Categoria",
-    "Pago por",
     "Moeda",
+    "Pago por",
     "Custo",
     ...ordem.map(nome),
   ];
@@ -77,8 +74,8 @@ export function montarTabela(
     l.data,
     l.desc,
     l.cat,
-    l.pagou,
     moeda,
+    l.pagou,
     l.custo / 100,
     ...ordem.map((p) => (l.efeito[p] ?? 0) / 100),
   ]);
@@ -89,8 +86,8 @@ export function montarTabela(
     hoje,
     "Saldo total",
     "",
-    "",
     moeda,
+    "",
     custoTotal / 100,
     ...ordem.map((p) => (saldos[p] ?? 0) / 100),
   ];
@@ -186,7 +183,7 @@ export const baixarExcel = (t: Tabela) =>
     ws.addRow([]);
     ws.addRow(t.total).font = { bold: true };
     ws.columns.forEach((c, i) => {
-      c.width = i === 1 ? 36 : i === 2 || i === 3 ? 18 : 14;
+      c.width = i === 1 ? 36 : i === 2 || i === 4 ? 18 : 14;
       if (i >= 5) c.numFmt = "#,##0.00";
     });
     const buf = await wb.xlsx.writeBuffer();
